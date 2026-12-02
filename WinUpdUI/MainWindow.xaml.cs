@@ -380,6 +380,26 @@ namespace WinUpdUI
                     AddConfigSection("MDM Policies", policyDict);
                 }
 
+                // Show effective Delivery Optimization settings collected via Get-DOConfig.
+                if ((config.DeliveryOptimizationSettings?.Any() == true) || !string.IsNullOrWhiteSpace(config.DeliveryOptimizationError))
+                {
+                    var doDict = new Dictionary<string, string>();
+                    if (config.DeliveryOptimizationSettings?.Any() == true)
+                    {
+                        foreach (var setting in config.DeliveryOptimizationSettings)
+                        {
+                            doDict[setting] = "";
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(config.DeliveryOptimizationError))
+                    {
+                        doDict["Error"] = config.DeliveryOptimizationError;
+                    }
+
+                    AddConfigSection("Delivery Optimization", doDict);
+                }
+
                 UpdateStatus("Configuration loaded");
             }
             catch (Exception ex)

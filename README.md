@@ -39,6 +39,9 @@ Reads and displays the current Windows Update configuration from the registry an
 - **Last Update Information** — last successful search and download timestamps
 - **Service Status** — live status of all Windows Update-related services
 - **MDM Policies** — any Mobile Device Management policies affecting Windows Update
+- **Delivery Optimization** — effective Delivery Optimization settings (same output model as `Get-DOConfig`)
+  - Includes the full effective DO setting set that `Get-DOConfig` reports
+  - Surfaces collection errors directly in the Configuration view
 
 ## Screenshots
 
