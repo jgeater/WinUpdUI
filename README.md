@@ -15,7 +15,7 @@ Runs a comprehensive suite of automated checks to identify common Windows Update
 - **Update Database** — checks integrity of the Windows Update data store
 - **Network Connectivity** — verifies connectivity to Windows Update endpoints
 - **System Integrity** — checks for corruption that could affect update installation
-- **Feature Update Blocks** — identifies policies or conditions blocking feature updates
+- **Update Restrictions** — identifies update pauses/restrictions from local settings and update-ring policy sources
 
 Each check reports a **Pass / Warning / Error** status with a description and recommended remediation steps where applicable.
 
@@ -42,6 +42,9 @@ Reads and displays the current Windows Update configuration from the registry an
 - **Delivery Optimization** — effective Delivery Optimization settings (same output model as `Get-DOConfig`)
   - Includes the full effective DO setting set that `Get-DOConfig` reports
   - Surfaces collection errors directly in the Configuration view
+- **Delivery Optimization Jobs** — current DO job status fields matching `Get-DeliveryOptimizationStatus | Select-Object FileId, SourceURL, Status, DownloadDuration, DownloadMode, BytesFromPeers, BytesFromHTTP, BytesFromLanPeers, BytesFromGroupPeers, BytesFromInternetPeers`
+  - Jobs are rendered with per-job separators for readability
+  - Duplicate field lines are preserved exactly as reported (no artificial suffixes)
 
 ## Screenshots
 

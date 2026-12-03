@@ -31,6 +31,8 @@ namespace WinUpdUI
         public bool HasMDMPolicies { get; set; }
         public List<string> DeliveryOptimizationSettings { get; set; }
         public string DeliveryOptimizationError { get; set; }
+        public List<string> DeliveryOptimizationJobs { get; set; }
+        public string DeliveryOptimizationJobsError { get; set; }
 
         public static WindowsUpdateConfiguration GetConfiguration()
         {
@@ -39,7 +41,8 @@ namespace WinUpdUI
                 ServiceStatus = new List<string>(),
                 CheckedRegistryKeys = new List<RegistryKeyInfo>(),
                 MDMPolicies = new List<string>(),
-                DeliveryOptimizationSettings = new List<string>()
+                DeliveryOptimizationSettings = new List<string>(),
+                DeliveryOptimizationJobs = new List<string>()
             };
 
             try
@@ -49,6 +52,7 @@ namespace WinUpdUI
                 config.GetWUASettings();
                 config.GetMDMPolicies();
                 config.GetDeliveryOptimizationSettings();
+                config.GetDeliveryOptimizationJobs();
             }
             catch (Exception ex)
             {
@@ -383,6 +387,20 @@ namespace WinUpdUI
             }
         }
 
+        private void GetDeliveryOptimizationJobs()
+        {
+            try
+            {
+                DeliveryOptimizationJobs = DeliveryOptimizationConfiguration.GetStatus(out string errorMessage);
+                DeliveryOptimizationJobsError = errorMessage;
+            }
+            catch (Exception ex)
+            {
+                DeliveryOptimizationJobs = new List<string>();
+                DeliveryOptimizationJobsError = ex.Message;
+            }
+        }
+
         private void GetMDMPolicies()
         {
             try
@@ -709,6 +727,41 @@ namespace WinUpdUI
     {
         public static List<string> GetSettings(out string errorMessage)
         {
+            const string command = "$config = Get-DOConfig -ErrorAction Stop; " +
+                "foreach ($property in $config.PSObject.Properties) { " +
+                "[Console]::Out.WriteLine($property.Name + [char]9 + [string]$property.Value) }";
+
+            return ExecuteTabSeparatedCommand(command, "Get-DOConfig", out errorMessage, includeNotSetForEmpty: true);
+        }
+
+        public static List<string> GetStatus(out string errorMessage)
+        {
+            const string command = "$status = Get-DeliveryOptimizationStatus -ErrorAction Stop | Select-Object FileId, SourceURL, Status, DownloadDuration, DownloadMode, BytesFromPeers, BytesFromHTTP, BytesFromLanPeers, BytesFromGroupPeers, BytesFromInternetPeers; " +
+                "$index = 0; foreach ($job in $status) { $index++; " +
+                "if ($index -gt 1) { [Console]::Out.WriteLine(('---------------- Job ' + [string]$index + ' ----------------') + [char]9 + '') }; " +
+                "[Console]::Out.WriteLine('Job' + [char]9 + [string]$index); " +
+                "[Console]::Out.WriteLine('FileId' + [char]9 + [string]$job.FileId); " +
+                "[Console]::Out.WriteLine('SourceURL' + [char]9 + [string]$job.SourceURL); " +
+                "[Console]::Out.WriteLine('Status' + [char]9 + [string]$job.Status); " +
+                "[Console]::Out.WriteLine('DownloadDuration' + [char]9 + [string]$job.DownloadDuration); " +
+                "[Console]::Out.WriteLine('DownloadMode' + [char]9 + [string]$job.DownloadMode); " +
+                "[Console]::Out.WriteLine('BytesFromPeers' + [char]9 + [string]$job.BytesFromPeers); " +
+                "[Console]::Out.WriteLine('BytesFromHTTP' + [char]9 + [string]$job.BytesFromHTTP); " +
+                "[Console]::Out.WriteLine('BytesFromLanPeers' + [char]9 + [string]$job.BytesFromLanPeers); " +
+                "[Console]::Out.WriteLine('BytesFromGroupPeers' + [char]9 + [string]$job.BytesFromGroupPeers); " +
+                "[Console]::Out.WriteLine('BytesFromInternetPeers' + [char]9 + [string]$job.BytesFromInternetPeers) }";
+
+            List<string> status = ExecuteTabSeparatedCommand(command, "Get-DeliveryOptimizationStatus", out errorMessage, includeNotSetForEmpty: false);
+            if (string.IsNullOrWhiteSpace(errorMessage) && status.Count == 0)
+            {
+                status.Add("No active Delivery Optimization jobs");
+            }
+
+            return status;
+        }
+
+        private static List<string> ExecuteTabSeparatedCommand(string command, string commandName, out string errorMessage, bool includeNotSetForEmpty)
+        {
             var settings = new List<string>();
             errorMessage = null;
 
@@ -717,10 +770,6 @@ namespace WinUpdUI
                 string powerShellPath = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.Windows),
                     @"System32\WindowsPowerShell\v1.0\powershell.exe");
-
-                string command = "$config = Get-DOConfig -ErrorAction Stop; " +
-                    "foreach ($property in $config.PSObject.Properties) { " +
-                    "[Console]::Out.WriteLine($property.Name + [char]9 + [string]$property.Value) }";
 
                 var startInfo = new ProcessStartInfo
                 {
@@ -754,14 +803,14 @@ namespace WinUpdUI
                             // The process exited while the timeout was being handled.
                         }
 
-                        errorMessage = "Timed out while retrieving Delivery Optimization configuration";
+                        errorMessage = $"Timed out while running {commandName}";
                         return settings;
                     }
 
                     if (process.ExitCode != 0)
                     {
                         errorMessage = string.IsNullOrWhiteSpace(standardError)
-                            ? $"Get-DOConfig exited with code {process.ExitCode}"
+                            ? $"{commandName} exited with code {process.ExitCode}"
                             : standardError.Trim();
                         return settings;
                     }
@@ -777,13 +826,16 @@ namespace WinUpdUI
 
                             string name = line.Substring(0, separatorIndex).Trim();
                             string value = line.Substring(separatorIndex + 1).Trim();
-                            settings.Add($"{name} = {(string.IsNullOrEmpty(value) ? "(not set)" : value)}");
-                        }
-                    }
 
-                    if (settings.Count == 0)
-                    {
-                        errorMessage = "Get-DOConfig returned no configuration settings";
+                            if (string.IsNullOrEmpty(value))
+                            {
+                                settings.Add(includeNotSetForEmpty ? $"{name} = (not set)" : name);
+                            }
+                            else
+                            {
+                                settings.Add($"{name} = {value}");
+                            }
+                        }
                     }
                 }
             }

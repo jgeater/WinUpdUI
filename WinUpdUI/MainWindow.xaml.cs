@@ -400,6 +400,23 @@ namespace WinUpdUI
                     AddConfigSection("Delivery Optimization", doDict);
                 }
 
+                if ((config.DeliveryOptimizationJobs?.Any() == true) || !string.IsNullOrWhiteSpace(config.DeliveryOptimizationJobsError))
+                {
+                    var doJobsLines = new List<string>();
+
+                    if (config.DeliveryOptimizationJobs?.Any() == true)
+                    {
+                        doJobsLines.AddRange(config.DeliveryOptimizationJobs);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(config.DeliveryOptimizationJobsError))
+                    {
+                        doJobsLines.Add("Error: " + config.DeliveryOptimizationJobsError);
+                    }
+
+                    AddConfigBulletSection("Delivery Optimization Jobs", doJobsLines);
+                }
+
                 UpdateStatus("Configuration loaded");
             }
             catch (Exception ex)
@@ -468,6 +485,42 @@ namespace WinUpdUI
             }
 
             // Wrap each section in a card border, same as other panels
+            var card = new Border
+            {
+                Style = FindResource("CardStyle") as Style,
+                Margin = new Thickness(0, 0, 0, 15),
+                Child = section
+            };
+
+            ConfigContentPanel.Children.Add(card);
+        }
+
+        private void AddConfigBulletSection(string title, IEnumerable<string> lines)
+        {
+            var section = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+
+            var header = new TextBlock
+            {
+                Text = title,
+                FontSize = 16,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 10),
+                Foreground = FindResource("TextPrimaryBrush") as Brush
+            };
+            section.Children.Add(header);
+
+            foreach (var line in lines)
+            {
+                var singleLine = new TextBlock
+                {
+                    Text = $"• {line}",
+                    Margin = new Thickness(10, 3, 0, 3),
+                    TextWrapping = TextWrapping.Wrap
+                };
+                singleLine.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+                section.Children.Add(singleLine);
+            }
+
             var card = new Border
             {
                 Style = FindResource("CardStyle") as Style,
