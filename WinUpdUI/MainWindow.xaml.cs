@@ -170,8 +170,10 @@ namespace WinUpdUI
             {
                 var updates = await Task.Run(() =>
                 {
-                    var manager = new WindowsUpdateManager();
-                    return manager.GetAvailableUpdates(true);
+                    using (var manager = new WindowsUpdateManager())
+                    {
+                        return manager.GetAvailableUpdates(true);
+                    }
                 });
 
                 var displayUpdates = updates.Select(u => new UpdateDisplayItem
@@ -210,8 +212,10 @@ namespace WinUpdUI
             {
                 var updates = await Task.Run(() =>
                 {
-                    var manager = new WindowsUpdateManager();
-                    return manager.GetPendingUpdates();
+                    using (var manager = new WindowsUpdateManager())
+                    {
+                        return manager.GetPendingUpdates();
+                    }
                 });
 
                 var displayUpdates = updates.Select(u => new UpdateDisplayItem
@@ -244,8 +248,10 @@ namespace WinUpdUI
             {
                 var history = await Task.Run(() =>
                 {
-                    var manager = new WindowsUpdateManager();
-                    return manager.GetUpdateHistory(300);
+                    using (var manager = new WindowsUpdateManager())
+                    {
+                        return manager.GetUpdateHistory(300);
+                    }
                 });
 
                 // Deduplicate by KB number (or title+date if no KB)

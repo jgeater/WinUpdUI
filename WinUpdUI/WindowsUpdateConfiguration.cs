@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Management;
+using System.Runtime.InteropServices;
 
 namespace WinUpdUI
 {
@@ -219,24 +220,33 @@ namespace WinUpdUI
 
         private void GetWUASettings()
         {
+            object automaticUpdates = null;
+            object results = null;
+
             try
             {
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
                     "SELECT * FROM Win32_Service WHERE Name = 'wuauserv'"))
+                using (ManagementObjectCollection services = searcher.Get())
                 {
-                    foreach (ManagementObject obj in searcher.Get())
+                    foreach (ManagementObject obj in services)
                     {
-                        string state = obj["State"]?.ToString();
-                        AutoUpdateEnabled = state == "Running";
+                        using (obj)
+                        {
+                            string state = obj["State"]?.ToString();
+                            AutoUpdateEnabled = state == "Running";
+                        }
                     }
                 }
 
-                var automaticUpdates = new WUApiLib.AutomaticUpdates();
-                var results = automaticUpdates.Results;
+                var automaticUpdatesApi = new WUApiLib.AutomaticUpdates();
+                automaticUpdates = automaticUpdatesApi;
+                var updateResults = automaticUpdatesApi.Results;
+                results = updateResults;
 
                 // Newer Windows versions no longer populate the legacy result registry keys.
-                string installationTime = FormatWuaTime(results.LastInstallationSuccessDate);
-                string searchTime = FormatWuaTime(results.LastSearchSuccessDate);
+                string installationTime = FormatWuaTime(updateResults.LastInstallationSuccessDate);
+                string searchTime = FormatWuaTime(updateResults.LastSearchSuccessDate);
 
                 if (!string.IsNullOrEmpty(installationTime))
                     LastSuccessTime = installationTime;
@@ -247,6 +257,19 @@ namespace WinUpdUI
             catch (Exception ex)
             {
                 Console.WriteLine($"Error getting WUA settings: {ex.Message}");
+            }
+            finally
+            {
+                ReleaseComObject(results);
+                ReleaseComObject(automaticUpdates);
+            }
+        }
+
+        private static void ReleaseComObject(object comObject)
+        {
+            if (comObject != null && Marshal.IsComObject(comObject))
+            {
+                Marshal.FinalReleaseComObject(comObject);
             }
         }
 
@@ -629,12 +652,14 @@ namespace WinUpdUI
                     using (var searcher = new ManagementObjectSearcher(
                         @"root\cimv2\mdm\dmmap",
                         "SELECT * FROM MDM_Policy_Result01_Update02"))
+                    using (ManagementObjectCollection policies = searcher.Get())
                     {
                         bool addedUpdateRingHeader = false;
-                        foreach (ManagementObject policy in searcher.Get())
+                        foreach (ManagementObject policy in policies)
                         {
                             object pauseFeature = policy["PauseFeatureUpdates"];
                             object pauseQuality = policy["PauseQualityUpdates"];
+
 
                             if (pauseFeature != null && Convert.ToInt32(pauseFeature) == 1)
                             {
@@ -657,6 +682,8 @@ namespace WinUpdUI
                                 MDMPolicies.Add("Quality updates are paused by an update ring policy");
                                 HasMDMPolicies = true;
                             }
+
+                            policy.Dispose();
                         }
                     }
                 }

@@ -6,7 +6,7 @@ using WUApiLib;
 
 namespace WinUpdUI
 {
-    public class WindowsUpdateManager
+    public class WindowsUpdateManager : IDisposable
     {
         /// <summary>
         /// Categorizes installed updates by type
@@ -22,6 +22,7 @@ namespace WinUpdUI
 
         private readonly UpdateSession _updateSession;
         private readonly IUpdateSearcher _updateSearcher;
+        private bool _disposed;
 
         public WindowsUpdateManager()
         {
@@ -35,6 +36,9 @@ namespace WinUpdUI
         public List<UpdateInfo> GetAvailableUpdates(bool includeOptional = false)
         {
             var updates = new List<UpdateInfo>();
+            ISearchResult searchResult = null;
+            IUpdateCollection updateCollection = null;
+
             try
             {
                 Console.WriteLine("Searching for updates...");
@@ -54,32 +58,45 @@ namespace WinUpdUI
                     ? "IsInstalled=0" 
                     : "IsInstalled=0 and Type='Software'";
 
-                ISearchResult searchResult = _updateSearcher.Search(searchCriteria);
+                searchResult = _updateSearcher.Search(searchCriteria);
+                updateCollection = searchResult.Updates;
 
-                Console.WriteLine($"Found {searchResult.Updates.Count} update(s)");
+                Console.WriteLine($"Found {updateCollection.Count} update(s)");
 
-                foreach (IUpdate update in searchResult.Updates)
+                foreach (IUpdate update in updateCollection)
                 {
-                    updates.Add(new UpdateInfo
+                    try
                     {
-                        Title = update.Title,
-                        Description = update.Description,
-                        IsDownloaded = update.IsDownloaded,
-                        IsMandatory = update.IsMandatory,
-                        KBArticleIDs = GetKBArticles(update.KBArticleIDs),
-                        MaxDownloadSize = update.MaxDownloadSize,
-                        MinDownloadSize = update.MinDownloadSize,
-                        RebootRequired = update.InstallationBehavior?.RebootBehavior != WUApiLib.InstallationRebootBehavior.irbNeverReboots,
-                        SeverityLevel = update.MsrcSeverity,
-                        UpdateID = update.Identity.UpdateID,
-                        SupportUrl = update.SupportUrl,
-                        Categories = GetCategories(update.Categories)
-                    });
+                        updates.Add(new UpdateInfo
+                        {
+                            Title = update.Title,
+                            Description = update.Description,
+                            IsDownloaded = update.IsDownloaded,
+                            IsMandatory = update.IsMandatory,
+                            KBArticleIDs = GetKBArticles(update.KBArticleIDs),
+                            MaxDownloadSize = update.MaxDownloadSize,
+                            MinDownloadSize = update.MinDownloadSize,
+                            RebootRequired = RequiresReboot(update),
+                            SeverityLevel = update.MsrcSeverity,
+                            UpdateID = GetUpdateId(update),
+                            SupportUrl = update.SupportUrl,
+                            Categories = GetCategories(update.Categories)
+                        });
+                    }
+                    finally
+                    {
+                        ReleaseComObject(update);
+                    }
                 }
             }
             catch (COMException ex)
             {
                 HandleSearchError(ex, "available updates");
+            }
+            finally
+            {
+                ReleaseComObject(updateCollection);
+                ReleaseComObject(searchResult);
             }
 
             return updates;
@@ -91,12 +108,14 @@ namespace WinUpdUI
         public List<UpdateInfo> GetPendingUpdates()
         {
             var updates = new List<UpdateInfo>();
+            ISearchResult searchResult = null;
+            IUpdateCollection updateCollection = null;
+
             try
             {
                 Console.WriteLine("Searching for pending updates...");
 
                 // Try simple search first
-                ISearchResult searchResult;
                 try
                 {
                     searchResult = _updateSearcher.Search("IsInstalled=0 and IsPresent=1");
@@ -107,24 +126,32 @@ namespace WinUpdUI
                     searchResult = _updateSearcher.Search("IsInstalled=0");
                 }
 
+                updateCollection = searchResult.Updates;
                 int pendingCount = 0;
-                foreach (IUpdate update in searchResult.Updates)
+                foreach (IUpdate update in updateCollection)
                 {
-                    // Filter for downloaded updates
-                    if (update.IsDownloaded)
+                    try
                     {
-                        pendingCount++;
-                        updates.Add(new UpdateInfo
+                        // Filter for downloaded updates
+                        if (update.IsDownloaded)
                         {
-                            Title = update.Title,
-                            Description = update.Description,
-                            IsDownloaded = update.IsDownloaded,
-                            IsMandatory = update.IsMandatory,
-                            KBArticleIDs = GetKBArticles(update.KBArticleIDs),
-                            MaxDownloadSize = update.MaxDownloadSize,
-                            RebootRequired = update.InstallationBehavior?.RebootBehavior != WUApiLib.InstallationRebootBehavior.irbNeverReboots,
-                            UpdateID = update.Identity.UpdateID
-                        });
+                            pendingCount++;
+                            updates.Add(new UpdateInfo
+                            {
+                                Title = update.Title,
+                                Description = update.Description,
+                                IsDownloaded = update.IsDownloaded,
+                                IsMandatory = update.IsMandatory,
+                                KBArticleIDs = GetKBArticles(update.KBArticleIDs),
+                                MaxDownloadSize = update.MaxDownloadSize,
+                                RebootRequired = RequiresReboot(update),
+                                UpdateID = GetUpdateId(update)
+                            });
+                        }
+                    }
+                    finally
+                    {
+                        ReleaseComObject(update);
                     }
                 }
 
@@ -133,6 +160,11 @@ namespace WinUpdUI
             catch (COMException ex)
             {
                 HandleSearchError(ex, "pending updates");
+            }
+            finally
+            {
+                ReleaseComObject(updateCollection);
+                ReleaseComObject(searchResult);
             }
 
             return updates;
@@ -144,6 +176,9 @@ namespace WinUpdUI
         public List<UpdateInfo> GetApplicableUpdates(bool includeOptional = false)
         {
             var updates = new List<UpdateInfo>();
+            ISearchResult searchResult = null;
+            IUpdateCollection updateCollection = null;
+
             try
             {
                 Console.WriteLine("Searching for applicable updates...");
@@ -153,32 +188,45 @@ namespace WinUpdUI
                     ? "IsInstalled=0" 
                     : "IsInstalled=0 and Type='Software'";
 
-                ISearchResult searchResult = _updateSearcher.Search(searchCriteria);
+                searchResult = _updateSearcher.Search(searchCriteria);
+                updateCollection = searchResult.Updates;
 
-                Console.WriteLine($"Found {searchResult.Updates.Count} applicable update(s)");
+                Console.WriteLine($"Found {updateCollection.Count} applicable update(s)");
 
-                foreach (IUpdate update in searchResult.Updates)
+                foreach (IUpdate update in updateCollection)
                 {
-                    updates.Add(new UpdateInfo
+                    try
                     {
-                        Title = update.Title,
-                        Description = update.Description,
-                        IsDownloaded = update.IsDownloaded,
-                        IsMandatory = update.IsMandatory,
-                        KBArticleIDs = GetKBArticles(update.KBArticleIDs),
-                        MaxDownloadSize = update.MaxDownloadSize,
-                        MinDownloadSize = update.MinDownloadSize,
-                        RebootRequired = update.InstallationBehavior?.RebootBehavior != WUApiLib.InstallationRebootBehavior.irbNeverReboots,
-                        SeverityLevel = update.MsrcSeverity,
-                        UpdateID = update.Identity.UpdateID,
-                        SupportUrl = update.SupportUrl,
-                        Categories = GetCategories(update.Categories)
-                    });
+                        updates.Add(new UpdateInfo
+                        {
+                            Title = update.Title,
+                            Description = update.Description,
+                            IsDownloaded = update.IsDownloaded,
+                            IsMandatory = update.IsMandatory,
+                            KBArticleIDs = GetKBArticles(update.KBArticleIDs),
+                            MaxDownloadSize = update.MaxDownloadSize,
+                            MinDownloadSize = update.MinDownloadSize,
+                            RebootRequired = RequiresReboot(update),
+                            SeverityLevel = update.MsrcSeverity,
+                            UpdateID = GetUpdateId(update),
+                            SupportUrl = update.SupportUrl,
+                            Categories = GetCategories(update.Categories)
+                        });
+                    }
+                    finally
+                    {
+                        ReleaseComObject(update);
+                    }
                 }
             }
             catch (COMException ex)
             {
                 HandleSearchError(ex, "applicable updates");
+            }
+            finally
+            {
+                ReleaseComObject(updateCollection);
+                ReleaseComObject(searchResult);
             }
 
             return updates;
@@ -190,32 +238,47 @@ namespace WinUpdUI
         public List<UpdateHistoryInfo> GetUpdateHistory(int count = 20)
         {
             var history = new List<UpdateHistoryInfo>();
+            IUpdateSearcher searcher = null;
+            IUpdateHistoryEntryCollection historyCollection = null;
+
             try
             {
                 Console.WriteLine($"Retrieving update history (last {count} entries)...");
-                
-                IUpdateSearcher searcher = _updateSession.CreateUpdateSearcher();
+
+                searcher = _updateSession.CreateUpdateSearcher();
                 int totalHistory = searcher.GetTotalHistoryCount();
                 int actualCount = Math.Min(count, totalHistory);
 
-                IUpdateHistoryEntryCollection historyCollection = searcher.QueryHistory(0, actualCount);
+                historyCollection = searcher.QueryHistory(0, actualCount);
 
                 foreach (IUpdateHistoryEntry entry in historyCollection)
                 {
-                    history.Add(new UpdateHistoryInfo
+                    try
                     {
-                        Title = entry.Title,
-                        Date = entry.Date,
-                        Operation = GetOperationText(entry.Operation),
-                        ResultCode = GetResultText(entry.ResultCode),
-                        Description = entry.Description,
-                        UpdateID = entry.UpdateIdentity.UpdateID
-                    });
+                        history.Add(new UpdateHistoryInfo
+                        {
+                            Title = entry.Title,
+                            Date = entry.Date,
+                            Operation = GetOperationText(entry.Operation),
+                            ResultCode = GetResultText(entry.ResultCode),
+                            Description = entry.Description,
+                            UpdateID = GetUpdateId(entry)
+                        });
+                    }
+                    finally
+                    {
+                        ReleaseComObject(entry);
+                    }
                 }
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"Error retrieving update history: {ex.Message}");
+            }
+            finally
+            {
+                ReleaseComObject(historyCollection);
+                ReleaseComObject(searcher);
             }
 
             return history;
@@ -227,37 +290,47 @@ namespace WinUpdUI
         public List<UpdateHistoryInfo> GetDefenderUpdateHistory(int count = 20)
         {
             var history = new List<UpdateHistoryInfo>();
+            IUpdateSearcher searcher = null;
+            IUpdateHistoryEntryCollection historyCollection = null;
+
             try
             {
                 Console.WriteLine($"Retrieving Defender update history (last {count} entries)...");
 
-                IUpdateSearcher searcher = _updateSession.CreateUpdateSearcher();
+                searcher = _updateSession.CreateUpdateSearcher();
                 int totalHistory = searcher.GetTotalHistoryCount();
 
                 // We may need to look through more entries to find enough Defender updates
                 int actualCount = Math.Min(count * 10, totalHistory); // Search through more entries
-                IUpdateHistoryEntryCollection historyCollection = searcher.QueryHistory(0, actualCount);
+                historyCollection = searcher.QueryHistory(0, actualCount);
 
                 foreach (IUpdateHistoryEntry entry in historyCollection)
                 {
-                    // Check if this is a Defender/Definition update
-                    string title = entry.Title ?? "";
-                    if (IsDefenderUpdate(title))
+                    try
                     {
-                        history.Add(new UpdateHistoryInfo
+                        // Check if this is a Defender/Definition update
+                        string title = entry.Title ?? "";
+                        if (IsDefenderUpdate(title))
                         {
-                            Title = entry.Title,
-                            Date = entry.Date,
-                            Operation = GetOperationText(entry.Operation),
-                            ResultCode = GetResultText(entry.ResultCode),
-                            Description = entry.Description,
-                            UpdateID = entry.UpdateIdentity.UpdateID,
-                            IsDefenderUpdate = true
-                        });
+                            history.Add(new UpdateHistoryInfo
+                            {
+                                Title = entry.Title,
+                                Date = entry.Date,
+                                Operation = GetOperationText(entry.Operation),
+                                ResultCode = GetResultText(entry.ResultCode),
+                                Description = entry.Description,
+                                UpdateID = GetUpdateId(entry),
+                                IsDefenderUpdate = true
+                            });
 
-                        // Stop when we have enough Defender updates
-                        if (history.Count >= count)
-                            break;
+                            // Stop when we have enough Defender updates
+                            if (history.Count >= count)
+                                break;
+                        }
+                    }
+                    finally
+                    {
+                        ReleaseComObject(entry);
                     }
                 }
 
@@ -266,6 +339,11 @@ namespace WinUpdUI
             catch (Exception ex)
             {
                 Console.WriteLine($"Error retrieving Defender update history: {ex.Message}");
+            }
+            finally
+            {
+                ReleaseComObject(historyCollection);
+                ReleaseComObject(searcher);
             }
 
             return history;
@@ -277,38 +355,48 @@ namespace WinUpdUI
         public List<UpdateHistoryInfo> GetNonDefenderUpdateHistory(int count = 20)
         {
             var history = new List<UpdateHistoryInfo>();
+            IUpdateSearcher searcher = null;
+            IUpdateHistoryEntryCollection historyCollection = null;
+
             try
             {
                 Console.WriteLine($"Retrieving update history (excluding Defender, last {count} entries)...");
 
-                IUpdateSearcher searcher = _updateSession.CreateUpdateSearcher();
+                searcher = _updateSession.CreateUpdateSearcher();
                 int totalHistory = searcher.GetTotalHistoryCount();
 
                 // Search through more entries to find enough non-Defender updates
                 // Use a larger multiplier since Defender updates are frequent
                 int actualCount = Math.Min(count * 20, totalHistory);
-                IUpdateHistoryEntryCollection historyCollection = searcher.QueryHistory(0, actualCount);
+                historyCollection = searcher.QueryHistory(0, actualCount);
 
                 foreach (IUpdateHistoryEntry entry in historyCollection)
                 {
-                    string title = entry.Title ?? "";
-
-                    // Only include non-Defender updates
-                    if (!IsDefenderUpdate(title))
+                    try
                     {
-                        history.Add(new UpdateHistoryInfo
-                        {
-                            Title = entry.Title,
-                            Date = entry.Date,
-                            Operation = GetOperationText(entry.Operation),
-                            ResultCode = GetResultText(entry.ResultCode),
-                            Description = entry.Description,
-                            UpdateID = entry.UpdateIdentity.UpdateID,
-                            IsDefenderUpdate = false
-                        });
+                        string title = entry.Title ?? "";
 
-                        if (history.Count >= count)
-                            break;
+                        // Only include non-Defender updates
+                        if (!IsDefenderUpdate(title))
+                        {
+                            history.Add(new UpdateHistoryInfo
+                            {
+                                Title = entry.Title,
+                                Date = entry.Date,
+                                Operation = GetOperationText(entry.Operation),
+                                ResultCode = GetResultText(entry.ResultCode),
+                                Description = entry.Description,
+                                UpdateID = GetUpdateId(entry),
+                                IsDefenderUpdate = false
+                            });
+
+                            if (history.Count >= count)
+                                break;
+                        }
+                    }
+                    finally
+                    {
+                        ReleaseComObject(entry);
                     }
                 }
 
@@ -317,6 +405,11 @@ namespace WinUpdUI
             catch (Exception ex)
             {
                 Console.WriteLine($"Error retrieving update history: {ex.Message}");
+            }
+            finally
+            {
+                ReleaseComObject(historyCollection);
+                ReleaseComObject(searcher);
             }
 
             return history;
@@ -370,27 +463,88 @@ namespace WinUpdUI
         private List<string> GetKBArticles(IStringCollection kbCollection)
         {
             var articles = new List<string>();
-            if (kbCollection != null)
+            try
             {
-                foreach (string kb in kbCollection)
+                if (kbCollection != null)
                 {
-                    articles.Add(kb);
+                    foreach (string kb in kbCollection)
+                    {
+                        articles.Add(kb);
+                    }
                 }
+                return articles;
             }
-            return articles;
+            finally
+            {
+                ReleaseComObject(kbCollection);
+            }
         }
 
         private List<string> GetCategories(ICategoryCollection categories)
         {
             var categoryList = new List<string>();
-            if (categories != null)
+            try
             {
-                foreach (ICategory category in categories)
+                if (categories != null)
                 {
-                    categoryList.Add(category.Name);
+                    foreach (ICategory category in categories)
+                    {
+                        try
+                        {
+                            categoryList.Add(category.Name);
+                        }
+                        finally
+                        {
+                            ReleaseComObject(category);
+                        }
+                    }
                 }
+                return categoryList;
             }
-            return categoryList;
+            finally
+            {
+                ReleaseComObject(categories);
+            }
+        }
+
+        private static string GetUpdateId(IUpdate update)
+        {
+            var identity = update.Identity;
+            try
+            {
+                return identity?.UpdateID;
+            }
+            finally
+            {
+                ReleaseComObject(identity);
+            }
+        }
+
+        private static string GetUpdateId(IUpdateHistoryEntry entry)
+        {
+            var identity = entry.UpdateIdentity;
+            try
+            {
+                return identity?.UpdateID;
+            }
+            finally
+            {
+                ReleaseComObject(identity);
+            }
+        }
+
+        private static bool RequiresReboot(IUpdate update)
+        {
+            var behavior = update.InstallationBehavior;
+            try
+            {
+                return behavior != null &&
+                    behavior.RebootBehavior != WUApiLib.InstallationRebootBehavior.irbNeverReboots;
+            }
+            finally
+            {
+                ReleaseComObject(behavior);
+            }
         }
 
         private void HandleSearchError(COMException ex, string operationType)
@@ -464,6 +618,8 @@ namespace WinUpdUI
         public List<UpdateInfo> GetBlockedDrivers()
         {
             var updates = new List<UpdateInfo>();
+            ISearchResult searchResult = null;
+            IUpdateCollection updateCollection = null;
 
             // First check if drivers are actually excluded
             if (!CheckIfDriversExcludedByMDM())
@@ -481,27 +637,35 @@ namespace WinUpdUI
                 // Type='Driver' will attempt to find driver updates
                 string searchCriteria = "IsInstalled=0 and Type='Driver'";
 
-                ISearchResult searchResult = _updateSearcher.Search(searchCriteria);
+                searchResult = _updateSearcher.Search(searchCriteria);
+                updateCollection = searchResult.Updates;
 
-                Console.WriteLine($"Found {searchResult.Updates.Count} driver update(s) blocked by policy");
+                Console.WriteLine($"Found {updateCollection.Count} driver update(s) blocked by policy");
 
-                foreach (IUpdate update in searchResult.Updates)
+                foreach (IUpdate update in updateCollection)
                 {
-                    updates.Add(new UpdateInfo
+                    try
                     {
-                        Title = update.Title,
-                        Description = update.Description,
-                        IsDownloaded = update.IsDownloaded,
-                        IsMandatory = update.IsMandatory,
-                        KBArticleIDs = GetKBArticles(update.KBArticleIDs),
-                        MaxDownloadSize = update.MaxDownloadSize,
-                        MinDownloadSize = update.MinDownloadSize,
-                        RebootRequired = update.InstallationBehavior?.RebootBehavior != WUApiLib.InstallationRebootBehavior.irbNeverReboots,
-                        SeverityLevel = update.MsrcSeverity,
-                        UpdateID = update.Identity.UpdateID,
-                        SupportUrl = update.SupportUrl,
-                        Categories = GetCategories(update.Categories)
-                    });
+                        updates.Add(new UpdateInfo
+                        {
+                            Title = update.Title,
+                            Description = update.Description,
+                            IsDownloaded = update.IsDownloaded,
+                            IsMandatory = update.IsMandatory,
+                            KBArticleIDs = GetKBArticles(update.KBArticleIDs),
+                            MaxDownloadSize = update.MaxDownloadSize,
+                            MinDownloadSize = update.MinDownloadSize,
+                            RebootRequired = RequiresReboot(update),
+                            SeverityLevel = update.MsrcSeverity,
+                            UpdateID = GetUpdateId(update),
+                            SupportUrl = update.SupportUrl,
+                            Categories = GetCategories(update.Categories)
+                        });
+                    }
+                    finally
+                    {
+                        ReleaseComObject(update);
+                    }
                 }
             }
             catch (COMException ex)
@@ -527,6 +691,11 @@ namespace WinUpdUI
                 }
                 Console.ResetColor();
             }
+            finally
+            {
+                ReleaseComObject(updateCollection);
+                ReleaseComObject(searchResult);
+            }
 
             return updates;
         }
@@ -534,6 +703,35 @@ namespace WinUpdUI
         /// <summary>
         /// Categorizes an update history entry based on its title and description
         /// </summary>
+        private static void ReleaseComObject(object comObject)
+        {
+            if (comObject != null && Marshal.IsComObject(comObject))
+            {
+                Marshal.FinalReleaseComObject(comObject);
+            }
+        }
+
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+
+        protected virtual void Dispose(bool disposing)
+        {
+            if (_disposed)
+                return;
+
+            ReleaseComObject(_updateSearcher);
+            ReleaseComObject(_updateSession);
+            _disposed = true;
+        }
+
+        ~WindowsUpdateManager()
+        {
+            Dispose(false);
+        }
+
         public static UpdateCategory CategorizeUpdate(string title, string description = "")
         {
             if (string.IsNullOrEmpty(title))

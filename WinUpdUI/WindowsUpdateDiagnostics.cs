@@ -24,6 +24,7 @@ namespace WinUpdUI
         public void RunDiagnostics()
         {
             Console.WriteLine("\n=== Running Windows Update Diagnostics ===\n");
+            _results.Clear();
 
             CheckWindowsUpdateService();
             CheckBITSService();
@@ -123,10 +124,14 @@ namespace WinUpdUI
             {
                 using (var searcher = new ManagementObjectSearcher(
                     $"SELECT StartMode FROM Win32_Service WHERE Name='{serviceName}'"))
+                using (ManagementObjectCollection services = searcher.Get())
                 {
-                    foreach (ManagementObject service in searcher.Get())
+                    foreach (ManagementObject service in services)
                     {
-                        return service["StartMode"]?.ToString() ?? "Unknown";
+                        using (service)
+                        {
+                            return service["StartMode"]?.ToString() ?? "Unknown";
+                        }
                     }
                 }
             }
@@ -527,13 +532,17 @@ namespace WinUpdUI
                     using (var searcher = new ManagementObjectSearcher(
                         @"root\cimv2\mdm\dmmap",
                         "SELECT * FROM MDM_Policy_Result01_Update02"))
+                    using (ManagementObjectCollection policies = searcher.Get())
                     {
-                        foreach (ManagementObject policy in searcher.Get())
+                        foreach (ManagementObject policy in policies)
                         {
-                            if (Convert.ToInt32(policy["PauseFeatureUpdates"] ?? 0) == 1)
-                                blockingSettings.Add("Feature updates paused by update ring policy");
-                            if (Convert.ToInt32(policy["PauseQualityUpdates"] ?? 0) == 1)
-                                blockingSettings.Add("Quality updates paused by update ring policy");
+                            using (policy)
+                            {
+                                if (Convert.ToInt32(policy["PauseFeatureUpdates"] ?? 0) == 1)
+                                    blockingSettings.Add("Feature updates paused by update ring policy");
+                                if (Convert.ToInt32(policy["PauseQualityUpdates"] ?? 0) == 1)
+                                    blockingSettings.Add("Quality updates paused by update ring policy");
+                            }
                         }
                     }
                 }
