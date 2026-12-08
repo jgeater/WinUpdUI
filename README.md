@@ -86,6 +86,8 @@ Open `WinUpdUI.slnx` in Visual Studio, set the configuration to **Release**, and
 
 The output will be in `WinUpdUI\bin\Release\`.
 
+Assembly and file versions are generated automatically before compilation as `<year>.<month>.<day>.<daily-build-number>`. The build counter is stored in the intermediate `obj` directory, resets when the date changes or the build directory is cleaned, and generated version attributes are not checked into source control.
+
 ## Project Structure
 
 ```

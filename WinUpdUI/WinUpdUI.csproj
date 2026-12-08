@@ -108,6 +108,16 @@
     <None Include="App.config" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <PropertyGroup>
+    <GeneratedAssemblyInfoPath>$(IntermediateOutputPath)Properties\AssemblyVersion.g.cs</GeneratedAssemblyInfoPath>
+    <DailyBuildStatePath>$(IntermediateOutputPath)daily-build-version.txt</DailyBuildStatePath>
+  </PropertyGroup>
+  <Target Name="GenerateAssemblyVersion" BeforeTargets="CoreCompile" Condition="'$(MSBuildProjectName)' == 'WinUpdUI'">
+    <Exec Command="powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)BuildVersion.ps1&quot; -OutputPath &quot;$(GeneratedAssemblyInfoPath)&quot; -StatePath &quot;$(DailyBuildStatePath)&quot;" />
+    <ItemGroup>
+      <Compile Include="$(GeneratedAssemblyInfoPath)" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <COMReference Include="WUApiLib">
       <Guid>{b596cc9f-56e5-419e-a622-e01bb457431e}</Guid>

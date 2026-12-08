@@ -10,9 +10,9 @@ using System.Windows;
 [assembly: AssemblyTitle("WinUpdUI")]
 [assembly: AssemblyDescription("")]
 [assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("HP")]
+[assembly: AssemblyCompany("")]
 [assembly: AssemblyProduct("WinUpdUI")]
-[assembly: AssemblyCopyright("Copyright © HP 2026")]
+[assembly: AssemblyCopyright("Copyright © James Geater 2026")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
@@ -41,12 +41,5 @@ using System.Windows;
 )]
 
 
-// Version information for an assembly consists of the following four values:
-//
-//      Major Version
-//      Minor Version
-//      Build Number
-//      Revision
-//
-[assembly: AssemblyVersion("1.2026.12.02")]
-[assembly: AssemblyFileVersion("1.2026.12.04")]
+// Assembly version attributes are generated into the intermediate output directory by
+// BuildVersion.ps1 before compilation. See the GenerateAssemblyVersion target in WinUpdUI.csproj.
