@@ -8,7 +8,7 @@ All notable changes to WinUpdUI are documented in this file.
 - Automated assembly, file, and informational versions in `<year>.<month>.<day>.<daily-build-number>` format.
 - Daily build counter stored under the build `obj` directory and reset when the date changes or build state is cleaned.
 - Delivery Optimization effective configuration output equivalent to `Get-DOConfig` in Configuration.
-- Intune/PolicyManager Delivery Optimization values from `HKLM\SOFTWARE\Microsoft\PolicyManager\current\device\DeliveryOptimization`. 
+- Intune/PolicyManager Delivery Optimization values from `HKLM\SOFTWARE\Microsoft\PolicyManager\current\device\DeliveryOptimization`.
 - Delivery Optimization active-job status output equivalent to `Get-DeliveryOptimizationStatus`, with per-job separators.
 
 
