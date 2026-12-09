@@ -30,7 +30,7 @@ Queries the Windows Update API for all pending software updates, displaying:
 Lists updates that have been downloaded but are waiting to be installed.
 
 ### 📋 Update History
-Shows the history of previously installed updates including title, KB number, install date, and result status.
+Shows the history of previously installed updates including title, KB number, install date, and result status. It scans the full available Windows Update history, deduplicates repeated operations by update identity/date, sorts entries newest-first, and displays the five most recent entries for each category, including Defender/definition updates. The nested history pane supports mouse-wheel scrolling and forwards scrolling to the main page only at its boundaries.
 
 ### ⚙️ Configuration
 Reads and displays the current Windows Update configuration from the registry and WUA API:
@@ -40,11 +40,24 @@ Reads and displays the current Windows Update configuration from the registry an
 - **Service Status** — live status of all Windows Update-related services
 - **MDM Policies** — any Mobile Device Management policies affecting Windows Update
 - **Delivery Optimization** — effective Delivery Optimization settings (same output model as `Get-DOConfig`)
-  - Includes the full effective DO setting set that `Get-DOConfig` reports
+  - Includes settings returned by `Get-DOConfig` plus Intune/PolicyManager values from `HKLM\SOFTWARE\Microsoft\PolicyManager\current\device\DeliveryOptimization`
+  - Deduplicates setting names and filters provider/write metadata such as `_ProviderSet`, `_WinningProvider`, `_LastWrite`, and `knobs_Dirty`
   - Surfaces collection errors directly in the Configuration view
 - **Delivery Optimization Jobs** — current DO job status fields matching `Get-DeliveryOptimizationStatus | Select-Object FileId, SourceURL, Status, DownloadDuration, DownloadMode, BytesFromPeers, BytesFromHTTP, BytesFromLanPeers, BytesFromGroupPeers, BytesFromInternetPeers`
   - Jobs are rendered with per-job separators for readability
   - Duplicate field lines are preserved exactly as reported (no artificial suffixes)
+
+## Display and DPI behavior
+
+The main window was originally fixed at `1200 × 700` device-independent pixels. On a 1080p monitor, Windows DPI scaling can make the effective window larger (approximately `1500 × 875` at 125% or `1800 × 1050` at 150%), while the taskbar and monitor edges reduce the actual available work area.
+
+The recommended Windows sizing behavior is:
+
+- Clamp the window to `SystemParameters.WorkArea` instead of assuming the full screen is usable.
+- Start around 85–90% of the available work-area size and apply smaller minimum and maximum bounds.
+- Keep the application per-monitor-DPI aware.
+- Use a practical minimum and maximum window size rather than a fixed 1200 × 700-only layout.
+- Preserve the existing scrollable content panes so high-DPI and small-screen layouts remain usable.
 
 ## Screenshots
 
@@ -87,6 +100,10 @@ Open `WinUpdUI.slnx` in Visual Studio, set the configuration to **Release**, and
 The output will be in `WinUpdUI\bin\Release\`.
 
 Assembly and file versions are generated automatically before compilation as `<year>.<month>.<day>.<daily-build-number>`. The build counter is stored in the intermediate `obj` directory, resets when the date changes or the build directory is cleaned, and generated version attributes are not checked into source control.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the complete release and development history.
 
 ## Project Structure
 

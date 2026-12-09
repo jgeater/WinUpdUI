@@ -19,6 +19,8 @@ namespace WinUpdUI
 {
     public partial class MainWindow : Window
     {
+        private const int HistoryEntriesPerCategory = 5;
+
         private void ShowDetailedError(Exception ex, string context)
         {
             string fullError = $"{context}\n\n" +
@@ -79,14 +81,38 @@ namespace WinUpdUI
 
         private void ScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
-            if (sender is UIElement element && !e.Handled)
+            if (e.Handled)
+                return;
+
+            if (sender is ScrollViewer scrollViewer)
             {
                 e.Handled = true;
-                var args = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+
+                double offset = scrollViewer.VerticalOffset - (e.Delta / 120.0 * 48.0);
+                scrollViewer.ScrollToVerticalOffset(Math.Max(0, Math.Min(offset, scrollViewer.ScrollableHeight)));
+
+                // If the inner history viewer reaches a boundary, let the main page scroll.
+                if (ReferenceEquals(sender, HistoryScrollViewer) && MainScrollViewer != null &&
+                    ((e.Delta > 0 && scrollViewer.VerticalOffset == 0) ||
+                     (e.Delta < 0 && scrollViewer.VerticalOffset >= scrollViewer.ScrollableHeight)))
                 {
-                    RoutedEvent = UIElement.MouseWheelEvent
-                };
-                element.RaiseEvent(args);
+                    double mainOffset = MainScrollViewer.VerticalOffset - (e.Delta / 120.0 * 48.0);
+                    MainScrollViewer.ScrollToVerticalOffset(Math.Max(0, Math.Min(mainOffset, MainScrollViewer.ScrollableHeight)));
+                }
+            }
+        }
+
+        private void MainScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (e.Handled)
+                return;
+
+            if (sender is ScrollViewer scrollViewer)
+            {
+                e.Handled = true;
+
+                double offset = scrollViewer.VerticalOffset - (e.Delta / 120.0 * 48.0);
+                scrollViewer.ScrollToVerticalOffset(Math.Max(0, Math.Min(offset, scrollViewer.ScrollableHeight)));
             }
         }
 
@@ -250,23 +276,34 @@ namespace WinUpdUI
                 {
                     using (var manager = new WindowsUpdateManager())
                     {
-                        return manager.GetUpdateHistory(300);
+                        // Scan the complete available history so every category can find
+                        // its five most recent entries instead of being limited to a fixed window.
+                        return manager.GetUpdateHistory(int.MaxValue);
                     }
                 });
 
-                // Deduplicate by KB number (or title+date if no KB)
-                var seen = new HashSet<string>();
-                var deduplicatedHistory = new List<dynamic>();
+                // Deduplicate repeated history operations by update identity and date.
+                // KB/title deduplication can incorrectly collapse distinct Defender entries.
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var deduplicatedHistory = history
+                    .OrderByDescending(h => h.Date)
+                    .Where(h =>
+                    {
+                        string updateId = h.UpdateID;
+                        string key;
 
-                foreach (var h in history)
-                {
-                    var key = ExtractKBFromTitle(h.Title);
-                    if (string.IsNullOrEmpty(key))
-                        key = $"{h.Title}_{h.Date:yyyyMMdd}";
+                        if (!string.IsNullOrWhiteSpace(updateId))
+                        {
+                            key = $"{updateId}_{h.Date:yyyyMMddHHmmss}";
+                        }
+                        else
+                        {
+                            key = $"{h.Title}_{h.Date:yyyyMMddHHmmss}";
+                        }
 
-                    if (seen.Add(key))
-                        deduplicatedHistory.Add(h);
-                }
+                        return seen.Add(key);
+                    })
+                    .ToList();
 
                 // Group updates by category
                 var categorizedGroups = new Dictionary<string, List<dynamic>>();
@@ -293,11 +330,12 @@ namespace WinUpdUI
                     categorizedGroups[categoryName].Add(update);
                 }
 
-                // Create display groups - limit each category to 5 updates
+                // Create display groups - limit every category, including Defender updates,
+                // to the five most recent entries found in the full history scan.
                 var categoryGroups = new List<CategoryGroup>();
                 foreach (var (_, categoryName) in categoryOrder)
                 {
-                    var updates = categorizedGroups[categoryName].Take(5).ToList();
+                    var updates = categorizedGroups[categoryName].Take(HistoryEntriesPerCategory).ToList();
                     if (updates.Count > 0)
                     {
                         var group = new CategoryGroup
@@ -392,7 +430,7 @@ namespace WinUpdUI
                     var doDict = new Dictionary<string, string>();
                     if (config.DeliveryOptimizationSettings?.Any() == true)
                     {
-                        foreach (var setting in config.DeliveryOptimizationSettings)
+                        foreach (var setting in config.DeliveryOptimizationSettings.Distinct(StringComparer.OrdinalIgnoreCase))
                         {
                             doDict[setting] = "";
                         }

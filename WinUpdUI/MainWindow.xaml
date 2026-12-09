@@ -24,6 +24,7 @@
                         <StackPanel>
                             <ToggleButton x:Name="HeaderSite"
                                           IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Content="{TemplateBinding Header}"
                                           Background="Transparent"
                                           BorderBrush="Transparent"
                                           BorderThickness="0"
@@ -32,22 +33,41 @@
                                           Foreground="{TemplateBinding Foreground}"
                                           Cursor="Hand"
                                           Focusable="False">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="ChevronIcon"
-                                               Text="▶"
-                                               Foreground="{DynamicResource AccentBrush}"
-                                               FontSize="13"
-                                               FontWeight="SemiBold"
-                                               VerticalAlignment="Center"
-                                               Margin="0,0,8,0"/>
-                                    <ContentPresenter Grid.Column="1"
-                                                      ContentSource="Header"
-                                                      VerticalAlignment="Center"/>
-                                </Grid>
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="HeaderBackground"
+                                                Background="Transparent"
+                                                BorderBrush="Transparent"
+                                                BorderThickness="0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="ChevronIcon"
+                                                           Text="▶"
+                                                           Foreground="{DynamicResource AccentBrush}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,8,0"/>
+                                                <ContentPresenter Grid.Column="1"
+                                                                  HorizontalAlignment="Stretch"
+                                                                  VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="HeaderBackground"
+                                                        Property="Background"
+                                                        Value="{DynamicResource NavHoverBrush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="ChevronIcon" Property="TextBlock.Text" Value="▼"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
                             </ToggleButton>
                             <ContentPresenter x:Name="ExpandSite"
                                               Visibility="Collapsed"
@@ -55,7 +75,6 @@
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsExpanded" Value="True">
-                                <Setter TargetName="ChevronIcon" Property="Text" Value="▼"/>
                                 <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -154,9 +173,11 @@
 
             <!-- Content Area -->
             <ScrollViewer x:Name="MainScrollViewer"
-                         Grid.Column="1" 
-                         VerticalScrollBarVisibility="Auto"
-                         HorizontalScrollBarVisibility="Disabled">
+                          x:FieldModifier="private"
+                          Grid.Column="1"
+                          PreviewMouseWheel="MainScrollViewer_PreviewMouseWheel"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
                 <Grid Margin="30">
                     <!-- Diagnostics Panel -->
                     <StackPanel x:Name="DiagnosticsPanel" Visibility="Visible">
@@ -334,7 +355,10 @@
                             Margin="0,0,0,20"/>
 
                     <Border Style="{StaticResource CardStyle}" x:Name="HistoryResultsCard" Visibility="Collapsed">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel">
+                        <ScrollViewer x:Name="HistoryScrollViewer"
+                                      VerticalScrollBarVisibility="Auto"
+                                      CanContentScroll="False"
+                                      PreviewMouseWheel="ScrollViewer_PreviewMouseWheel">
                             <StackPanel>
                                 <TextBlock Text="Recent Updates" 
                                            FontSize="16" 

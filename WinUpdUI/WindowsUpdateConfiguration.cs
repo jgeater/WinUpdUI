@@ -402,12 +402,79 @@ namespace WinUpdUI
                 // Match Get-DOConfig output so operators can compare values directly.
                 DeliveryOptimizationSettings = DeliveryOptimizationConfiguration.GetSettings(out string errorMessage);
                 DeliveryOptimizationError = errorMessage;
+
+                // Intune may write effective Delivery Optimization policy values under
+                // PolicyManager even when Get-DOConfig omits or groups them differently.
+                // Merge these values once, excluding provider/write metadata and metadata
+                // names that are not Delivery Optimization configuration settings.
+                var deliveredSettings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (string setting in DeliveryOptimizationSettings)
+                {
+                    int separatorIndex = setting.IndexOf(" = ", StringComparison.Ordinal);
+                    if (separatorIndex > 0)
+                    {
+                        string name = setting.Substring(0, separatorIndex).Trim();
+                        string value = setting.Substring(separatorIndex + 3).Trim();
+                        deliveredSettings[name] = value;
+                    }
+                    else
+                    {
+                        deliveredSettings[setting.Trim()] = "(not set)";
+                    }
+                }
+
+                using (var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (var key = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\PolicyManager\current\device\DeliveryOptimization", writable: false))
+                {
+                    if (key != null)
+                    {
+                        foreach (string valueName in key.GetValueNames())
+                        {
+                            if (IsDeliveryOptimizationMetadata(valueName))
+                                continue;
+
+                            object value = key.GetValue(valueName);
+                            if (value == null)
+                                continue;
+
+                            deliveredSettings[valueName] = ConvertPolicyValue(value);
+                        }
+                    }
+                }
+
+                DeliveryOptimizationSettings = deliveredSettings
+                    .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+                    .Select(pair => $"{pair.Key} = {pair.Value}")
+                    .ToList();
             }
             catch (Exception ex)
             {
                 DeliveryOptimizationSettings = new List<string>();
                 DeliveryOptimizationError = ex.Message;
             }
+        }
+
+        private static bool IsDeliveryOptimizationMetadata(string valueName)
+        {
+            if (string.IsNullOrWhiteSpace(valueName))
+                return true;
+
+            return valueName.EndsWith("_ProviderSet", StringComparison.OrdinalIgnoreCase) ||
+                   valueName.EndsWith("_WinningProvider", StringComparison.OrdinalIgnoreCase) ||
+                   valueName.EndsWith("_LastWrite", StringComparison.OrdinalIgnoreCase) ||
+                   valueName.Equals("knobs_Dirty", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string ConvertPolicyValue(object value)
+        {
+            if (value is byte[] bytes)
+                return BitConverter.ToString(bytes).Replace("-", "");
+
+            if (value is string[] stringArray)
+                return string.Join(", ", stringArray);
+
+            return value.ToString();
         }
 
         private void GetDeliveryOptimizationJobs()
