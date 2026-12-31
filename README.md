@@ -38,6 +38,7 @@ Reads and displays the current Windows Update configuration from the registry an
 - **Auto Update Settings** — AU option, scheduled install day/time, NoAutoUpdate flag
 - **Last Update Information** — last successful search and download timestamps
 - **Service Status** — live status of all Windows Update-related services
+- **MDM / Intune Status** — explicitly shows whether the machine is detected as actively Intune-managed
 - **MDM Policies** — any Mobile Device Management policies affecting Windows Update
 - **Delivery Optimization** — effective Delivery Optimization settings (same output model as `Get-DOConfig`)
   - Includes settings returned by `Get-DOConfig` plus Intune/PolicyManager values from `HKLM\SOFTWARE\Microsoft\PolicyManager\current\device\DeliveryOptimization`
@@ -46,6 +47,24 @@ Reads and displays the current Windows Update configuration from the registry an
 - **Delivery Optimization Jobs** — current DO job status fields matching `Get-DeliveryOptimizationStatus | Select-Object FileId, SourceURL, Status, DownloadDuration, DownloadMode, BytesFromPeers, BytesFromHTTP, BytesFromLanPeers, BytesFromGroupPeers, BytesFromInternetPeers`
   - Jobs are rendered with per-job separators for readability
   - Duplicate field lines are preserved exactly as reported (no artificial suffixes)
+
+### 🛠️ Repair (Administrator only)
+Provides guided one-click remediation actions for common Windows Update and Intune servicing problems:
+- **Group Policy Cache Reset** — removes local `registry.pol` and runs `gpupdate /force`.
+- **Rebuild Windows Update DB** — stops `wuauserv`, `bits`, `cryptsvc`, clears `SoftwareDistribution` and BITS queue files, resets `catroot2`, then restarts services.
+- **Reset Delivery Optimization** — stops `DoSvc`, clears DO cache (cmdlet first, folder fallback), and restarts the service.
+- **Re-register WU DLLs** — re-registers core Windows Update/BITS COM DLLs.
+- **Restart Intune IME** — restarts `IntuneManagementExtension` when the device is detected as actively Intune-managed.
+- **Trigger Intune/MDM Sync** — starts EnterpriseMgmt `PushLaunch` task(s) to force immediate policy re-application when the device is detected as actively Intune-managed.
+- **Reboot / Clear Pending Reboot** — checks uptime at click time:
+  - uptime > 5 minutes: standard reboot
+  - uptime ≤ 5 minutes: clears pending-reboot registry indicators instead
+
+Every repair action requires elevation and is disabled when the app is not running as administrator. Intune-specific repair actions are additionally disabled on devices that do not have an active Intune-specific enrollment. Missing services/tasks are reported in a clear dialog or status message instead of as application crashes.
+
+Security teams can review the exact commands, services, registry keys, scheduled tasks, and filesystem changes in [REPAIR_ACTIONS.md](REPAIR_ACTIONS.md).
+
+> **Security software note:** Local security applications, endpoint protection, application control, antivirus, or tamper-protection tools may block, quarantine, delay, or reverse some repair operations. This can affect service stops/restarts, file or registry cleanup, DLL registration, scheduled-task execution, and reboot or pending-reboot actions. If an action is blocked, review the local security application logs or request an approved exception before retrying.
 
 ## Display and DPI behavior
 
@@ -116,6 +135,8 @@ WinUpdUI/
 ├── WindowsUpdateManager.cs       # Windows Update API (WUApiLib) wrapper
 ├── WindowsUpdateConfiguration.cs # Registry and WUA configuration reader
 └── ViewportWidthConverter.cs     # WPF layout utility converter
+
+REPAIR_ACTIONS.md                 # Security reference for all Repair operations
 ```
 
 ## License

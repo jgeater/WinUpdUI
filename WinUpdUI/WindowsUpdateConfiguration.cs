@@ -14,6 +14,45 @@ namespace WinUpdUI
     /// </summary>
     public class WindowsUpdateConfiguration
     {
+        public static bool DetectIntuneManaged()
+        {
+            try
+            {
+                using (var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (var enrollmentsKey = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Enrollments"))
+                {
+                    if (enrollmentsKey == null)
+                        return false;
+
+                    foreach (string subKeyName in enrollmentsKey.GetSubKeyNames())
+                    {
+                        using (var enrollmentKey = enrollmentsKey.OpenSubKey(subKeyName))
+                        {
+                            if (enrollmentKey == null)
+                                continue;
+
+                            object stateValue = enrollmentKey.GetValue("EnrollmentState");
+                            if (stateValue == null || Convert.ToInt32(stateValue) != 1)
+                                continue;
+
+                            object providerName = enrollmentKey.GetValue("ProviderName");
+                            object providerId = enrollmentKey.GetValue("ProviderID");
+                            object discoveryUrl = enrollmentKey.GetValue("DiscoveryServiceFullURL");
+
+                            if (IsIntuneEnrollmentProvider(providerName, providerId, discoveryUrl))
+                                return true;
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+
+            return false;
+        }
+
         public string AutoUpdateOption { get; set; }
         public bool AutoUpdateEnabled { get; set; }
         public int ScheduledInstallDay { get; set; }
@@ -30,6 +69,7 @@ namespace WinUpdUI
         public List<RegistryKeyInfo> CheckedRegistryKeys { get; set; }
         public List<string> MDMPolicies { get; set; }
         public bool HasMDMPolicies { get; set; }
+        public bool IsIntuneManaged { get; set; }
         public List<string> DeliveryOptimizationSettings { get; set; }
         public string DeliveryOptimizationError { get; set; }
         public List<string> DeliveryOptimizationJobs { get; set; }
@@ -48,6 +88,7 @@ namespace WinUpdUI
 
             try
             {
+                config.IsIntuneManaged = DetectIntuneManaged();
                 config.GetRegistrySettings();
                 config.GetServiceStatus();
                 config.GetWUASettings();

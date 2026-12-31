@@ -164,6 +164,10 @@
                                  Style="{StaticResource NavButton}"
                                  Content="⚙️ Configuration"
                                  Checked="NavigationTab_Checked"/>
+                    <RadioButton x:Name="RepairTab"
+                                 Style="{StaticResource NavButton}"
+                                 Content="🛠️ Repair"
+                                 Checked="NavigationTab_Checked"/>
                     <RadioButton x:Name="SettingsTab"
                                  Style="{StaticResource NavButton}"
                                  Content="⚙️ Settings"
@@ -451,6 +455,138 @@
                             Margin="0,0,0,20"/>
 
                     <StackPanel x:Name="ConfigContentPanel"/>
+                </StackPanel>
+
+                <!-- Repair Panel -->
+                <StackPanel x:Name="RepairPanel" Visibility="Collapsed">
+                    <TextBlock Text="Repair" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="Run targeted repair actions for Windows Update and Intune sync issues"
+                               Style="{StaticResource SubtleText}"
+                               Margin="0,0,0,20"/>
+
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel x:Name="RepairActionsPanel">
+                            <TextBlock x:Name="RepairAdminText"
+                                       Text="Administrator privileges are required to run repair actions."
+                                       Foreground="{DynamicResource WarningBrush}"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,15"/>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Group Policy Cache Reset"
+                                        Style="{StaticResource ModernButton}"
+                                        Click="RepairGroupPolicy_Click"
+                                        Margin="0,0,12,0"/>
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           Text="Deletes local registry.pol and runs gpupdate /force to rebuild policy cache."
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Rebuild Windows Update DB"
+                                        Style="{StaticResource ModernButton}"
+                                        Click="RepairWindowsUpdateDb_Click"
+                                        Margin="0,0,12,0"/>
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           Text="Stops core services, clears SoftwareDistribution/BITS queue, resets catroot2, then restarts services."
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Reset Delivery Optimization"
+                                        Style="{StaticResource ModernButton}"
+                                        Click="RepairDeliveryOptimization_Click"
+                                        Margin="0,0,12,0"/>
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           Text="Stops DoSvc, clears Delivery Optimization cache, and restarts DoSvc."
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Re-register WU DLLs"
+                                        Style="{StaticResource ModernButton}"
+                                        Click="RepairRegisterDlls_Click"
+                                        Margin="0,0,12,0"/>
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           Text="Re-registers core Windows Update and BITS COM DLLs with regsvr32."
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="RestartIntuneImeButton"
+                                        Content="Restart Intune IME"
+                                        Style="{StaticResource ModernButton}"
+                                        Click="RepairRestartIme_Click"
+                                        Margin="0,0,12,0"/>
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           Text="Restarts the Intune Management Extension service to clear stale state."
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="TriggerIntuneMdmSyncButton"
+                                        Content="Trigger Intune/MDM Sync"
+                                        Style="{StaticResource ModernButton}"
+                                        Click="RepairTriggerMdmSync_Click"
+                                        Margin="0,0,12,0"/>
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           Text="Runs EnterpriseMgmt PushLaunch scheduled task so Intune/Autopatch policies re-apply now."
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Grid>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Reboot / Clear Pending Reboot"
+                                        Style="{StaticResource ModernButton}"
+                                        Click="RepairRebootOrClearPending_Click"
+                                        Margin="0,0,12,0"/>
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           Text="If uptime is over 5 minutes, performs standard reboot; otherwise clears pending reboot indicators."
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- Settings Panel -->

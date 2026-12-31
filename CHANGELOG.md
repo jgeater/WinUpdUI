@@ -10,7 +10,9 @@ All notable changes to WinUpdUI are documented in this file.
 - Delivery Optimization effective configuration output equivalent to `Get-DOConfig` in Configuration.
 - Intune/PolicyManager Delivery Optimization values from `HKLM\SOFTWARE\Microsoft\PolicyManager\current\device\DeliveryOptimization`.
 - Delivery Optimization active-job status output equivalent to `Get-DeliveryOptimizationStatus`, with per-job separators.
-
+- New Repair section between Configuration and Settings with seven one-click remediation actions for Windows Update and Intune.
+- Uptime-sensitive reboot/pending-reboot repair action (reboot when uptime > 5 minutes, clear reboot indicators otherwise).
+- Configuration status showing whether the device is actively Intune-managed, using active enrollment detection.
 
 ### Changed
 - Main window sizing should account for Windows work area and WPF DPI scaling instead of assuming a fixed 1200 × 700 client area fits every 1080p display.
@@ -25,6 +27,9 @@ All notable changes to WinUpdUI are documented in this file.
 - Mouse-wheel scrolling now scrolls the history pane directly and forwards to the main page only at pane boundaries.
 - `WindowsUpdateManager` now implements deterministic COM disposal for update sessions, searchers, history collections, and update entries.
 - Diagnostics results are cleared before each new diagnostics run.
+- Repair controls are now admin-gated and disabled for non-elevated sessions.
+- Intune repair actions are disabled when the device does not have an active Intune-specific enrollment.
+- Intune service, PushLaunch task, and protected-DLL failures now return clear status/details instead of crashing the application.
 
 ### Fixed
 - Delivery Optimization policy settings are merged once, with metadata and duplicate names removed.
